@@ -1,0 +1,356 @@
+\documentclass[border=10pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds, calc}
+\usepackage{xcolor}
+
+\begin{document}
+
+\begin{tikzpicture}[
+  %% Component box style
+  comp/.style={
+    draw=black, thick, fill=white, rounded corners=2pt,
+    minimum width=2cm, minimum height=0.8cm,
+    font=\small\sffamily, align=center
+  },
+  %% Pipeline register bar style
+  pipereg/.style={
+    draw=black!70, fill=black!75, thick,
+    minimum width=0.28cm, minimum height=17cm,
+    font=\tiny\sffamily\color{white}, align=center,
+    text width=0.22cm
+  },
+  %% Mux style
+  mux/.style={
+    draw=black, thick, fill=gray!15, rounded corners=1pt,
+    minimum width=1.3cm, minimum height=0.75cm,
+    font=\tiny\sffamily, align=center
+  },
+  %% Arrow styles
+  datapath/.style={-{Stealth[length=3mm]}, blue!70!black, very thick, line width=1.5pt},
+  ctrl/.style={-{Stealth[length=2.5mm]}, orange!80!black, dashed, thick},
+  fwd/.style={-{Stealth[length=3mm]}, red!70!black, very thick, line width=1.5pt},
+  stallflush/.style={-{Stealth[length=2.5mm]}, green!50!black, dashed, thick},
+  wbpath/.style={-{Stealth[length=2.5mm]}, gray!60!black, thick},
+  notip/.style={gray!60!black, thick},
+]
+
+%%=============================================================
+%% STAGE BACKGROUND BANDS
+%%=============================================================
+\begin{scope}[on background layer]
+  \fill[blue!10]   ( 0.0,-8.5) rectangle ( 5.5, 9.2);
+  \fill[green!10]  ( 5.8,-8.5) rectangle (10.6, 9.2);
+  \fill[yellow!12] (10.9,-8.5) rectangle (19.2, 9.2);
+  \fill[orange!12] (19.5,-8.5) rectangle (24.2, 9.2);
+  \fill[purple!8]  (24.5,-8.5) rectangle (30.0, 9.2);
+\end{scope}
+
+%%=============================================================
+%% STAGE LABELS
+%%=============================================================
+\node[font=\large\bfseries\sffamily, text=blue!55!black]   at ( 2.75, 8.7) {IF};
+\node[font=\large\bfseries\sffamily, text=green!55!black]  at ( 8.2,  8.7) {ID};
+\node[font=\large\bfseries\sffamily, text=yellow!50!black] at (15.0,  8.7) {EX};
+\node[font=\large\bfseries\sffamily, text=orange!65!black] at (21.8,  8.7) {MEM};
+\node[font=\large\bfseries\sffamily, text=purple!65!black] at (27.2,  8.7) {WB};
+
+%%=============================================================
+%% TITLE
+%%=============================================================
+\node[font=\Large\bfseries\sffamily] at (15.0, 9.7)
+  {RV32IMAC 5-Stage Pipeline --- Complete Datapath};
+
+%%=============================================================
+%% PIPELINE REGISTER BARS
+%%=============================================================
+\node[pipereg] (IFID)  at ( 5.65, 0) {\rotatebox{90}{IF/ID}};
+\node[pipereg] (IDEX)  at (10.75, 0) {\rotatebox{90}{ID/EX}};
+\node[pipereg] (EXMEM) at (19.35, 0) {\rotatebox{90}{EX/MEM}};
+\node[pipereg] (MEMWB) at (24.35, 0) {\rotatebox{90}{MEM/WB}};
+
+%%=============================================================
+%% IF STAGE
+%%=============================================================
+
+%% PC Mux (3-to-1): leftmost, centre of IF band
+\node[comp, minimum width=1.6cm, minimum height=1.4cm] (pc_mux) at (1.1, 0.0)
+  {PC Mux\\{\tiny 3-to-1}\\{\tiny EX\_redir/BP/PC+4}};
+
+%% PC Register
+\node[comp, minimum width=1.8cm] (pc_reg) at (2.9, 0.0)
+  {PC\\Register};
+
+%% Instruction Memory
+\node[comp, minimum width=2.0cm, minimum height=1.1cm] (imem) at (4.4, 2.0)
+  {Instruction\\Memory};
+
+%% RVC Expander
+\node[comp, minimum width=2.0cm] (rvc) at (4.4, 0.0)
+  {RVC\\Expander};
+
+%%=============================================================
+%% ID STAGE
+%%=============================================================
+
+%% Register File
+\node[comp, minimum width=2.4cm, minimum height=1.5cm] (regfile) at (7.8, 0.5)
+  {Register File\\{\tiny rs1, rs2 read}\\{\tiny rd write}};
+
+%% Decode + ImmGen
+\node[comp, minimum width=2.4cm, minimum height=1.1cm] (decode) at (9.5, 2.5)
+  {Decode +\\ImmGen};
+
+%% Control Signals box
+\node[comp, minimum width=2.0cm, minimum height=0.8cm, fill=orange!20] (ctrl_box) at (9.5,-2.0)
+  {Control\\Signals};
+
+%%=============================================================
+%% EX STAGE
+%%=============================================================
+
+%% Forwarding Unit (top of EX band)
+\node[comp, minimum width=2.4cm, minimum height=1.0cm, fill=red!10] (fwd_unit) at (15.0, 7.2)
+  {Forwarding\\Unit};
+
+%% Forward Mux A (rs1, 3-to-1)
+\node[mux] (fmux_a) at (11.9, 1.6)
+  {Fwd Mux A\\{\tiny rs1 3:1}};
+
+%% Forward Mux B (rs2, 3-to-1)
+\node[mux] (fmux_b) at (11.9,-1.2)
+  {Fwd Mux B\\{\tiny rs2 3:1}};
+
+%% ALU srcA mux
+\node[mux] (srca_mux) at (13.4, 1.6)
+  {srcA\\Mux};
+
+%% ALU srcB mux
+\node[mux] (srcb_mux) at (13.4,-1.2)
+  {srcB\\Mux};
+
+%% ALU
+\node[comp, minimum width=1.9cm, minimum height=1.6cm] (alu) at (15.3, 0.2)
+  {ALU\\{\tiny alu\_ctrl}};
+
+%% Branch / Jump Eval
+\node[comp, minimum width=2.2cm, minimum height=0.9cm] (br_eval) at (15.3,-3.0)
+  {Branch/Jump\\Eval};
+
+%% M-Extension Unit
+\node[comp, minimum width=2.2cm, minimum height=1.0cm] (mext) at (17.4, 1.8)
+  {M-Ext Unit\\{\tiny MUL / DIV}};
+
+%% CSR File
+\node[comp, minimum width=2.0cm, minimum height=0.9cm] (csr) at (17.4,-1.2)
+  {CSR File};
+
+%% Result Mux
+\node[mux, minimum width=1.6cm, minimum height=0.9cm] (res_mux) at (18.7, 0.2)
+  {Result\\Mux};
+
+%%=============================================================
+%% MEM STAGE
+%%=============================================================
+
+%% AMO / SC Logic
+\node[comp, minimum width=2.2cm, minimum height=1.0cm] (amo) at (21.5, 2.2)
+  {AMO/SC\\Logic};
+
+%% Data Memory / Load Extension
+\node[comp, minimum width=2.4cm, minimum height=1.5cm] (dmem) at (21.5,-0.5)
+  {Memory Stage\\{\tiny byte enables}\\{\tiny LB/LH/LW/LBU/LHU}};
+
+%%=============================================================
+%% WB STAGE
+%%=============================================================
+
+%% WB Mux (4-to-1)
+\node[comp, minimum width=2.4cm, minimum height=1.5cm] (wb_mux) at (27.0, 0.2)
+  {WB Mux\\{\tiny 4-to-1}\\{\tiny ALU/MEM/PC4/IMM}};
+
+%%=============================================================
+%% HAZARD UNIT (bottom centre)
+%%=============================================================
+\node[comp, minimum width=3.2cm, minimum height=1.1cm, fill=gray!15] (hazard) at (15.0,-7.5)
+  {Hazard Unit};
+
+%%=============================================================
+%% MAIN DATA PATH (blue thick)
+%%=============================================================
+
+%% PC Mux -> PC Register
+\draw[datapath] (pc_mux.east) -- (pc_reg.west);
+
+%% PC Register -> Instruction Memory (up and right)
+\draw[datapath] (pc_reg.north) -- ++(0,0.6) -| (imem.south);
+
+%% PC Register -> RVC Expander (straight)
+\draw[datapath] (pc_reg.east) -- (rvc.west);
+
+%% Instruction Memory -> RVC Expander
+\draw[datapath] (imem.east) -- ++(0.2,0) |- (rvc.north);
+
+%% RVC Expander -> IF/ID register
+\draw[datapath] (rvc.east) -- (IFID.west |- rvc.east);
+
+%% PC Register PC+4 path -> IF/ID (lower slot)
+\draw[datapath] (pc_reg.south) -- ++(0,-1.4) -- ++(3.8,0)
+  node[below, midway, font=\tiny\sffamily, text=blue!70!black]{PC+4}
+  -- (IFID.west |- 0,-1.4);
+
+%% IF/ID -> Register File
+\draw[datapath] (IFID.east |- regfile.west) -- (regfile.west);
+
+%% IF/ID -> Decode
+\draw[datapath] (IFID.east |- decode.west) -- (decode.west);
+
+%% Register File rs1 -> Fwd Mux A
+\draw[datapath] (regfile.east |- fmux_a.west) -- (fmux_a.west);
+
+%% Register File rs2 -> Fwd Mux B
+\draw[datapath] (regfile.east |- fmux_b.west) -- (fmux_b.west);
+
+%% Fwd Mux A -> srcA Mux
+\draw[datapath] (fmux_a.east) -- (srca_mux.west);
+
+%% Fwd Mux B -> srcB Mux
+\draw[datapath] (fmux_b.east) -- (srcb_mux.west);
+
+%% srcA Mux -> ALU (top input)
+\draw[datapath] (srca_mux.east) -- ++(0.3,0) |- (alu.west |- srca_mux.east);
+
+%% srcB Mux -> ALU (bottom input)
+\draw[datapath] (srcb_mux.east) -- ++(0.3,0) |- (alu.west |- srcb_mux.east);
+
+%% ALU -> Result Mux
+\draw[datapath] (alu.east) -- (res_mux.west |- alu.east);
+
+%% M-Ext -> Result Mux (top)
+\draw[datapath] (mext.east) -- ++(0.3,0) |- (res_mux.north);
+
+%% CSR -> Result Mux (bottom)
+\draw[datapath] (csr.east) -- ++(0.3,0) |- (res_mux.south);
+
+%% Result Mux -> EX/MEM register
+\draw[datapath] (res_mux.east) -- (EXMEM.west |- res_mux.east);
+
+%% EX/MEM -> AMO/SC Logic
+\draw[datapath] (EXMEM.east |- amo.west) -- (amo.west);
+
+%% EX/MEM -> Data Memory
+\draw[datapath] (EXMEM.east |- dmem.west) -- (dmem.west);
+
+%% AMO -> MEM/WB register
+\draw[datapath] (amo.east) -- (MEMWB.west |- amo.east);
+
+%% Data Memory -> MEM/WB register
+\draw[datapath] (dmem.east) -- (MEMWB.west |- dmem.east);
+
+%% MEM/WB -> WB Mux
+\draw[datapath] (MEMWB.east |- wb_mux.west) -- (wb_mux.west);
+
+%%=============================================================
+%% CONTROL SIGNALS (orange dashed)
+%%=============================================================
+
+%% Decode -> ID/EX register (control bundle, lower path)
+\draw[ctrl] (decode.south) -- ++(0,-1.2) -- ++(1.4,0)
+  node[below, midway, font=\tiny\sffamily]{ctrl}
+  |- (IDEX.west |- 0,-2.5);
+
+%% Control box -> ID/EX
+\draw[ctrl] (ctrl_box.east) -- ++(0.5,0) |- (IDEX.west |- ctrl_box.east);
+
+%% Decode alu_ctrl -> ALU (dashed orange label)
+\draw[ctrl] (decode.east) -- ++(0.3,0) -- ++(0,-1.0) -- ++(4.8,0)
+  node[above, midway, font=\tiny\sffamily]{alu\_ctrl}
+  |- (alu.north);
+
+%%=============================================================
+%% FORWARDING PATHS (red thick, backwards)
+%%=============================================================
+
+%% EX/MEM -> Fwd Mux A (over the top)
+\draw[fwd] (EXMEM.east |- 0,4.2) -- ++(0.6,0) -- ++(0,2.5) -- ++(-9.6,0)
+  -- ++(0,-4.7) -- (fmux_a.north);
+
+%% EX/MEM -> Fwd Mux B (slightly lower arc)
+\draw[fwd] (EXMEM.east |- 0,3.8) -- ++(1.0,0) -- ++(0,3.2) -- ++(-10.2,0)
+  -- ++(0,-6.0) -- (fmux_b.north);
+
+%% MEM/WB -> Fwd Mux A (higher arc)
+\draw[fwd] (MEMWB.east |- 0,5.0) -- ++(0.4,0) -- ++(0,2.8) -- ++(-14.8,0)
+  -- ++(0,-5.4) -- (fmux_a.north);
+
+%% MEM/WB -> Fwd Mux B (highest arc)
+\draw[fwd] (MEMWB.east |- 0,4.5) -- ++(0.8,0) -- ++(0,3.5) -- ++(-15.4,0)
+  -- ++(0,-7.0) -- (fmux_b.north);
+
+%% Forwarding Unit select -> Fwd Mux A
+\draw[ctrl] (fwd_unit.south) -- ++(0,-3.3) -| (fmux_a.north);
+
+%% Forwarding Unit select -> Fwd Mux B
+\draw[ctrl] (fwd_unit.south) ++(0.25,0) -- ++(0,-3.8) -| (fmux_b.north);
+
+%%=============================================================
+%% STALL / FLUSH (green dashed) from Hazard Unit
+%%=============================================================
+
+%% Hazard -> IF/ID (stall/flush)
+\draw[stallflush] (hazard.north) -- ++(0,0.5) -| (IFID.south);
+
+%% Hazard -> ID/EX (stall/flush)
+\draw[stallflush] (hazard.north) ++(0.3,0) -- ++(0,0.5) -| (IDEX.south);
+
+%% Hazard -> EX/MEM (stall/flush)
+\draw[stallflush] (hazard.north) ++(-0.3,0) -- ++(0,0.5) -| (EXMEM.south);
+
+%% Hazard -> MEM/WB (stall/flush)
+\draw[stallflush] (hazard.north) ++(-0.6,0) -- ++(0,0.5) -| (MEMWB.south);
+
+%%=============================================================
+%% BRANCH TARGET FEEDBACK (blue, arc over top from EX to PC mux)
+%%=============================================================
+\draw[datapath] (br_eval.south) -- ++(0,-0.9) -- ++(-14.3,0)
+  node[above, near start, font=\tiny\sffamily, text=blue!70!black]{branch\_target}
+  -- ++(0,8.7) -- (pc_mux.north);
+
+%%=============================================================
+%% WB DATA WRITEBACK -> RegFile (gray)
+%%=============================================================
+\draw[wbpath] (wb_mux.east) -- ++(0.5,0) -- ++(0,-5.8)
+  -- ++(-19.8,0)
+  node[above, midway, font=\tiny\sffamily, text=gray!60!black]{wb\_data}
+  -- ++(0,4.9) -- (regfile.south);
+
+%%=============================================================
+%% PC+4 FEEDBACK inside IF (PC reg north -> PC mux north)
+%%=============================================================
+\draw[datapath] (pc_reg.north) ++(0,0.6) -- ++(-1.9,0) -- (pc_mux.north);
+
+%%=============================================================
+%% ID->EX: Immediate value path
+%%=============================================================
+\draw[datapath] (decode.east) -- ++(0.4,0) -- ++(0,-3.7) -- (srcb_mux.west);
+
+%%=============================================================
+%% COLOR LEGEND
+%%=============================================================
+\draw[black, thick, rounded corners=3pt, fill=white]
+  (22.8,-5.5) rectangle (30.0,-8.8);
+\node[font=\small\bfseries\sffamily] at (26.4,-5.9) {Legend};
+
+\draw[datapath]   (23.3,-6.5) -- ++(1.6,0);
+\node[font=\small\sffamily, right] at (25.0,-6.5) {Data Path};
+
+\draw[ctrl]       (23.3,-7.1) -- ++(1.6,0);
+\node[font=\small\sffamily, right] at (25.0,-7.1) {Control};
+
+\draw[fwd]        (23.3,-7.7) -- ++(1.6,0);
+\node[font=\small\sffamily, right] at (25.0,-7.7) {Forwarding};
+
+\draw[stallflush] (23.3,-8.3) -- ++(1.6,0);
+\node[font=\small\sffamily, right] at (25.0,-8.3) {Stall / Flush};
+
+\end{tikzpicture}
+\end{document}
